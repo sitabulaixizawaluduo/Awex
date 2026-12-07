@@ -19,6 +19,12 @@ from awex.sharding.rank_info import RankInfo
 from awex.util import device as device_util
 
 
+def _enable_dp_attention(infer_engine_config) -> bool:
+    if hasattr(infer_engine_config, "enable_dp_attention"):
+        return bool(infer_engine_config.enable_dp_attention)
+    return bool(getattr(infer_engine_config, "attn_dp_size", 1) > 1)
+
+
 def get_sglang_sharding_strategy(
     model_name: str, infer_engine_config, rank_info: RankInfo, **kwargs
 ):
@@ -37,7 +43,7 @@ def get_sglang_sharding_strategy(
         device_backend = device_util.get_device_type()
     return cls(
         engine_name="sglang",
-        enable_dp_attention=infer_engine_config.enable_dp_attention,
+        enable_dp_attention=_enable_dp_attention(infer_engine_config),
         enable_dp_lm_head=infer_engine_config.enable_dp_lm_head,
         moe_dense_tp_size=infer_engine_config.moe_dense_tp_size,
         tp_size=rank_info.tp_size,
@@ -52,7 +58,9 @@ def get_sglang_sharding_strategy(
 def get_sglang_rank_info(model_context, engine_rank) -> RankInfo:
     scheduler = model_context["scheduler"]
     infer_engine_config = scheduler.server_args
-    if infer_engine_config.dp_size != 1 and not infer_engine_config.enable_dp_attention:
+    if infer_engine_config.dp_size != 1 and not _enable_dp_attention(
+        infer_engine_config
+    ):
         raise ValueError(
             f"DP size is not 1, but {infer_engine_config.dp_size}. This is not supported yet."
         )
