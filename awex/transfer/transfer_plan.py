@@ -340,7 +340,17 @@ class TransferPlanBuilder:
                 global_transfer_rank is not None
                 and global_transfer_rank >= self.infer_world_size
             )
-            reused_shape_obj = [None] * len(training_replica.shards[0].shape)
+            train_ndim = len(training_replica.shards[0].shape)
+            infer_ndim = len(inference_replica.shards[0].shape)
+            if infer_ndim != train_ndim:
+                raise ValueError(
+                    f"Dimension mismatch for parameter {param_name}: "
+                    f"inference shard shape={inference_replica.shards[0].shape} "
+                    f"(global={inference_meta.global_shape}), "
+                    f"training shard shape={training_replica.shards[0].shape} "
+                    f"(global={training_meta.global_shape})"
+                )
+            reused_shape_obj = [None] * train_ndim
             # Create a mapping from global offset ranges to shards for both inference and training replicas
             inference_shard_offsets = self._create_shard_offset_for_replica(
                 inference_replica,
